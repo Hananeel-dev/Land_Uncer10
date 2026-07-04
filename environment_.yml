@@ -1,0 +1,12 @@
+name: Land_Uncer10
+channels:
+ - conda-forge
+ - defaults
+dependencies:
+ - pip
+ - python=3.11
+ - numpy
+ - scipy
+ - pandas
+ - scikit-learn
+ - matplotlib
