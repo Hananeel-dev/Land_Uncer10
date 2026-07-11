@@ -56,6 +56,17 @@ The selected landing zone is marked with a green circle and crosshair on the ori
 **Reading the visualization:** In dense urban scenes, R_sem is high almost everywhere because the scene is genuinely dangerous. R_unc is highest at class boundaries -- the thin red lines in the uncertainty map -- where the model is unsure which class a pixel belongs to. R_temp shows smoother regional instability where labels have been inconsistent across frames. R_final combines all three. When no region scores below the safety threshold, the system abstains rather than selecting a dangerous zone.
 
 ---
+## Visual Proof
+
+The figure below demonstrates exactly why epistemic uncertainty is the critical safety signal.
+
+![Visual Proof](outputs/visual_proof.png)
+
+**Top row -- sem+temp failure on Aeroscapes sequence 200004.** The scene is an elevated urban highway. The red box marks the zone sem+temp selected. R_temp is dark green in that region -- the model has been labeling it consistently across 10 frames, so temporal stability pulls R_final below the 0.5 threshold. The histogram shows a tiny spike of pixels just below threshold -- enough to trigger a selection. Ground truth labels in that patch: Obstacle, Vegetation, Road. None are safe to land on. This is a false safe zone.
+
+**Bottom row -- full system on the same scene.** R_unc is uniformly dark red across the entire image. The model was trained on UAVid and has never seen this Aeroscapes domain -- it correctly reflects high uncertainty everywhere. Adding R_unc to the fusion pushes R_final above 0.5 for every pixel. The histogram shows no pixels below threshold. The system abstains. That is the correct decision.
+
+The uncertainty signal did not make the system smarter about what it was seeing. It made the system honest about what it did not know.
 
 ## Ablation Study
 
