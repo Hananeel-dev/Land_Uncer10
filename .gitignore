@@ -9,3 +9,4 @@ runs/
 nano.*.save
 src/params.txt
 src/rename_files.py
+src/sandbox.py

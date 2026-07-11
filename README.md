@@ -10,7 +10,7 @@ A vision-based pipeline for selecting safe emergency landing zones from UAV aeri
 
 When my Artificial Intelligence professor gave me a course project to determine the best landing zone using depth imaging and pre-defined rules, even though the decision process was detailed, it was still based on a single frame. That made me think about a system that would consider what it sees, but not be limited to it.
 
-How then to extend its boundaries? I explored this question by putting myself in place of the drone. What if I were falling from the sky with a parachute — how would I make a decision about where to land? Would I do it in one instant of time? No. I would look, look twice, be sure of what I was seeing, and only then consider the corresponding risk.
+How then to extend its boundaries? I explored this question by putting myself in place of the drone. What if I were falling from the sky with a parachute -- how would I make a decision about where to land? Would I do it in one instant of time? No. I would look, look twice, be sure of what I was seeing, and only then consider the corresponding risk.
 
 So that is what I built here. In addition to asking what the drone sees, I make it question whether it is sure of what it is seeing, and whether it has been consistent about what it sees over time. A region that looks safe in one frame but has been confusing the model for the last ten frames is not a region you want to land on. A region the model labels as safe but has never seen anything like before is not a region you want to trust. Only when all three questions are answered confidently does the system commit to a landing zone.
 
@@ -20,15 +20,15 @@ So that is what I built here. In addition to asking what the drone sees, I make 
 
 The system processes a rolling window of N=10 consecutive aerial frames through five stages:
 
-**Stage 1 — Frame ingestion.** RGB frames are resized to 512x512, normalized to ImageNet statistics, and buffered for temporal analysis.
+**Stage 1 -- Frame ingestion.** RGB frames are resized to 512x512, normalized to ImageNet statistics, and buffered for temporal analysis.
 
-**Stage 2 — Semantic segmentation.** SegFormer-B2, fine-tuned on the UAVid dataset for 8 urban aerial classes, produces per-pixel class predictions. Each class is mapped to a semantic risk score based on landing physics.
+**Stage 2 -- Semantic segmentation.** SegFormer-B2, fine-tuned on the UAVid dataset for 8 urban aerial classes, produces per-pixel class predictions. Each class is mapped to a semantic risk score based on landing physics.
 
-**Stage 3 — Epistemic uncertainty (R_unc).** MC Dropout is injected into the segmentation decoder head. 20 stochastic forward passes are run per frame. The entropy of the mean probability distribution across passes produces a normalized uncertainty map — high where the model disagreed across passes, low where it was consistently confident.
+**Stage 3 -- Epistemic uncertainty (R_unc).** MC Dropout is injected into the segmentation decoder head. 20 stochastic forward passes are run per frame. The entropy of the mean probability distribution across passes produces a normalized uncertainty map -- high where the model disagreed across passes, low where it was consistently confident.
 
-**Stage 4 — Temporal label disagreement (R_temp).** Per-pixel label entropy is computed across the N-frame prediction buffer. Regions where the predicted class fluctuated across frames score high, regardless of what the current-frame prediction is.
+**Stage 4 -- Temporal label disagreement (R_temp).** Per-pixel label entropy is computed across the N-frame prediction buffer. Regions where the predicted class fluctuated across frames score high, regardless of what the current-frame prediction is.
 
-**Stage 5 — Risk fusion and zone selection.** The three channels are fused as a weighted sum into R_final. Connected regions below a risk threshold are identified, filtered by minimum area, and ranked by mean risk. The deepest interior point of the lowest-risk region is selected as the landing target.
+**Stage 5 -- Risk fusion and zone selection.** The three channels are fused as a weighted sum into R_final. Connected regions below a risk threshold are identified, filtered by minimum area, and ranked by mean risk. The deepest interior point of the lowest-risk region is selected as the landing target.
 
 ---
 
@@ -47,11 +47,21 @@ The system processes a rolling window of N=10 consecutive aerial frames through 
 
 ---
 
+## Results
+
+The seven-panel visualization shows left to right: original aerial image with selected landing zone marked, ground truth segmentation, predicted segmentation, semantic risk map (R_sem), epistemic uncertainty map (R_unc), temporal disagreement map (R_temp), and fused risk map (R_final).
+
+The selected landing zone is marked with a green circle and crosshair on the original image.
+
+**Reading the visualization:** In dense urban scenes, R_sem is high almost everywhere because the scene is genuinely dangerous. R_unc is highest at class boundaries -- the thin red lines in the uncertainty map -- where the model is unsure which class a pixel belongs to. R_temp shows smoother regional instability where labels have been inconsistent across frames. R_final combines all three. When no region scores below the safety threshold, the system abstains rather than selecting a dangerous zone.
+
+---
+
 ## Ablation Study
 
 Four conditions were evaluated across two independent aerial datasets. A selected zone is classified as a false safe zone if more than 20% of ground truth pixels in a 40x40 patch around the selected point belong to high-risk classes (risk > 0.5).
 
-**UAVid — 7 independent 10-frame sequences (in-distribution)**
+**UAVid -- 7 independent 10-frame sequences (in-distribution)**
 
 | Condition | False Safe Rate | False Safe Count | Safe Count | Abstain Count | Selection Rate |
 |---|---|---|---|---|---|
@@ -60,7 +70,7 @@ Four conditions were evaluated across two independent aerial datasets. A selecte
 | sem_temp | 0.857 | 6 | 1 | 0 | 1.0 |
 | full | 0.000 | 0 | 0 | 7 | 0.0 |
 
-**Aeroscapes — 11 independent 10-frame sequences (zero-shot, out-of-distribution)**
+**Aeroscapes -- 11 independent 10-frame sequences (zero-shot, out-of-distribution)**
 
 | Condition | False Safe Rate | False Safe Count | Safe Count | Abstain Count | Selection Rate |
 |---|---|---|---|---|---|
@@ -77,7 +87,9 @@ Four conditions were evaluated across two independent aerial datasets. A selecte
 
 ## Dataset
 
-[UAVid](https://uavid.nl/) — Urban aerial video dataset with 8 semantic classes, captured from UAV platforms. Fine-tuning performed on the train split. Evaluation on the val split (seq16, 70 frames organized as 7 independent 10-frame scenes).
+**UAVid** -- Urban aerial video dataset with 8 semantic classes, captured from UAV platforms. Fine-tuning performed on the train split (5 epochs then 3 additional epochs post MC Dropout injection). Evaluation on the val split (seq16, 70 frames organized as 7 independent 10-frame scenes). Download at https://uavid.nl/
+
+**Aeroscapes** -- Aerial semantic segmentation benchmark with 11 classes, 3269 images from 141 video sequences captured at 5-50m altitude. Evaluated zero-shot with no fine-tuning. Val split used (648 images, 11 sequences with 10+ consecutive frames). Download at https://github.com/ishann/aeroscapes
 
 ---
 
@@ -95,28 +107,34 @@ cd Land_Uncer10
 pip install -r requirements.txt
 ```
 
-Download UAVid from https://uavid.nl/ and place under data/archive/ following the original folder structure.
+Download UAVid from https://uavid.nl/ and place under `data/archive/` following the original folder structure.
 
-Download model checkpoint from releases and place at checkpoints/latest.pth.
+Download Aeroscapes from https://github.com/ishann/aeroscapes and place under `data/aeroscapes/`.
+
+Download model checkpoint from releases and place at `checkpoints/latest.pth`.
 
 ```bash
-python src/inference.py
-python src/ablation.py
+python src/inference.py            # Run inference and generate seven-panel visualization
+python src/ablation.py             # Run UAVid ablation study
+python src/aeroscapes_ablation.py  # Run Aeroscapes zero-shot ablation
 ```
 
 ---
 
 ## Limitations and Future Work
 
-- Evaluation on a single dataset with 7 sequences. Aeroscapes evaluation planned.
-- The system abstains on all clips in dense urban scenes — appropriate for safety-critical applications but limits utility in urban emergency scenarios.
-- Closed-loop re-selection during descent not implemented.
-- AirSim simulation integration planned.
+- UAVid evaluation uses 7 sequences from a single val set. Aeroscapes adds 11 zero-shot sequences but statistical significance requires a larger study.
+- The system abstains on dense urban scenes under most conditions. This is the correct safety behavior but limits utility in urban emergency scenarios where safe zones are rare.
+- Closed-loop re-selection during descent is not implemented. The system makes one decision and commits. A drone descending toward a selected zone has no mechanism to update its target if the scene changes during approach.
+- The model was fine-tuned on UAVid only. Fine-tuning on Aeroscapes or a combined dataset would improve segmentation quality and likely change the uncertainty dynamics.
+- AirSim simulation integration for dynamic landing demonstrations is planned.
 
 ---
 
 ## Author
 
-Hananeel Ephraim Mandam — B.E. Mechanical Engineering, BITS Pilani Hyderabad Campus
+Hananeel Ephraim Mandam -- B.E. Mechanical Engineering, BITS Pilani Hyderabad Campus
 
 [LinkedIn](https://www.linkedin.com/in/hananeel-ephraim-205b00319) | [GitHub](https://github.com/Hananeel-dev)
+
+ENDOFFILE
