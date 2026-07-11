@@ -6,3 +6,6 @@ __pycache__/
 .env
 archive_backup/
 runs/
+nano.*.save
+src/params.txt
+src/rename_files.py

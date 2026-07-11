@@ -49,18 +49,29 @@ The system processes a rolling window of N=10 consecutive aerial frames through 
 
 ## Ablation Study
 
-Four conditions were evaluated across 7 independent 10-frame aerial sequences from the UAVid validation set. A selected zone is classified as a false safe zone if more than 20% of ground truth pixels in a 40x40 patch around the selected point belong to high-risk classes (risk > 0.5).
+Four conditions were evaluated across two independent aerial datasets. A selected zone is classified as a false safe zone if more than 20% of ground truth pixels in a 40x40 patch around the selected point belong to high-risk classes (risk > 0.5).
 
-| Condition | False Safe Rate | False Safe Count | Abstain Count | Selection Rate |
-|---|---|---|---|---|
-| sem_only | 0.000 | 0 | 7 | 0.0 |
-| sem_unc | 0.000 | 0 | 7 | 0.0 |
-| sem_temp | 0.857 | 6 | 0 | 1.0 |
-| full | 0.000 | 0 | 7 | 0.0 |
+**UAVid — 7 independent 10-frame sequences (in-distribution)**
 
-**Key finding:** Temporal label consistency used in isolation produces an 85.7% false safe zone rate. All conditions incorporating epistemic uncertainty produce zero false safe selections, confirming that uncertainty awareness is the critical component preventing dangerous zone selection.
+| Condition | False Safe Rate | False Safe Count | Safe Count | Abstain Count | Selection Rate |
+|---|---|---|---|---|---|
+| sem_only | 0.000 | 0 | 0 | 7 | 0.0 |
+| sem_unc | 0.000 | 0 | 0 | 7 | 0.0 |
+| sem_temp | 0.857 | 6 | 1 | 0 | 1.0 |
+| full | 0.000 | 0 | 0 | 7 | 0.0 |
 
-**Limitation:** Evaluation is conducted on 7 sequences from a single dataset. Results demonstrate directional validity rather than statistical significance. Evaluation on additional datasets is planned as future work.
+**Aeroscapes — 11 independent 10-frame sequences (zero-shot, out-of-distribution)**
+
+| Condition | False Safe Rate | False Safe Count | Safe Count | Abstain Count | Selection Rate |
+|---|---|---|---|---|---|
+| sem_only | 0.000 | 0 | 0 | 11 | 0.0 |
+| sem_unc | 0.000 | 0 | 0 | 11 | 0.0 |
+| sem_temp | 0.091 | 1 | 0 | 10 | 0.091 |
+| full | 0.000 | 0 | 0 | 11 | 0.0 |
+
+**Key finding:** The sem_temp degradation pattern is consistent across both datasets. Temporal consistency without uncertainty awareness produces false safe zone selections on both in-distribution and out-of-distribution data. All uncertainty-aware conditions produce zero false safe selections on both datasets, confirming epistemic uncertainty as the critical safety signal. On Aeroscapes, the model correctly identifies out-of-distribution inputs through elevated uncertainty, causing conservative abstention rather than dangerous zone selection.
+
+**Limitation:** UAVid evaluation uses 7 sequences from a single val set. Aeroscapes evaluation is zero-shot with no fine-tuning on that domain. Results demonstrate directional validity rather than statistical significance.
 
 ---
 

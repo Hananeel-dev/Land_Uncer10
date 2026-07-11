@@ -38,7 +38,6 @@ class UAVidDataset(Dataset):
         return len(self.images)
 
     def __getitem__(self, idx):
-        # Open image and mask
         img_path = self.images[idx]
         mask_path = self.masks[idx]
         
@@ -60,11 +59,6 @@ class UAVidDataset(Dataset):
         
         return image, mask_tensor  
 
-
-# Create Dataset instances
-
-
-# Iterate through the loader
 # for images, masks in dataloader_train:
 #     print(f"Image batch shape: {images.shape}")
 #     print(f"Mask batch shape: {masks.shape}")

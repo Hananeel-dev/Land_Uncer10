@@ -20,9 +20,6 @@ def select_landing_zone(r_final_np, threshold=0.5, min_area=500):
         mean_risk.append(r_final_np[b_mask].mean())
     df["mean_risk"] = mean_risk
     best_label = int(df.loc[df["mean_risk"].idxmin(), "label"])
-
-    # --- FIX 3: pick the deepest interior point of the region, not the centroid ---
-    # (centroid can fall OUTSIDE an L/C-shaped region → guaranteed false-safe)
     b_mask = connected_regions == best_label
     dist = distance_transform_edt(b_mask)
     r, c = np.unravel_index(np.argmax(dist), dist.shape)

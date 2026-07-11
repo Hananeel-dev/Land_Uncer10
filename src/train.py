@@ -3,7 +3,6 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 import torchvision.transforms as transforms
 import torch.nn.functional as f
-from transformers import SegformerForSemanticSegmentation
 import torch.optim as optim
 from dataset import UAVidDataset
 import build_model
@@ -36,7 +35,7 @@ optimizer=optim.AdamW(trainable_params,lr=1e-4)
 criterion=nn.CrossEntropyLoss()
 
 transform = transforms.Compose([
-    transforms.Resize((512, 512)), # Resize to fit GPU memory
+    transforms.Resize((512, 512)),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
 ])
@@ -53,7 +52,7 @@ dataset_val = UAVidDataset(root_dir='/home/hanan/Land_Uncer10/root/data/archive'
                            split="val",transform=transform,
                            mask_transform=mask_transform)
 
-# Create DataLoader
+
 dataloader_train = DataLoader(dataset_train, batch_size=4, shuffle=True, 
                               num_workers=2, pin_memory=True)
 dataloader_val = DataLoader(dataset_val, batch_size=4, shuffle= True,
@@ -93,3 +92,4 @@ for epoch in range(NUM_EPOCHS):
             optimizer.step()
         print("Val Loss:",running_loss/len(dataloader_val))
     torch.save(model.state_dict(),DROPOUT_PATH)
+
