@@ -1,3 +1,5 @@
+import os
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import torch
 import torch.nn as nn
 import torchvision.transforms as transforms
@@ -11,7 +13,7 @@ import temporal
 import zone_selection
 N_WINDOWS=10
 
-PATH="/home/hanan/Land_Uncer10/root/checkpoints/latest.pth"
+PATH=os.path.join(ROOT_DIR, "checkpoints/latest.pth")
 mean = torch.tensor([0.485, 0.456, 0.406])
 std = torch.tensor([0.229, 0.224, 0.225])
 
@@ -79,8 +81,8 @@ mask_transform = transforms.Compose([
 ])
 
 
-dataset_val = UAVidDataset(root_dir='/home/hanan/Land_Uncer10/root/data/archive',
-                           split="val",transform=transform,
+dataset_val = UAVidDataset(root_dir=os.path.join(ROOT_DIR, "data/archive"),
+                           split="val_fixed",transform=transform,
                            mask_transform=mask_transform)
 
 image_list = []
@@ -162,7 +164,7 @@ plt.colorbar(im6, ax=axes[6], fraction=0.046, pad=0.04)
 
 plt.tight_layout()
 plt.subplots_adjust(wspace=0.4)
-plt.savefig("/home/hanan/Land_Uncer10/root/outputs/seven_panel.png", dpi=150, bbox_inches='tight')
+plt.savefig(os.path.join(ROOT_DIR, "outputs/seven_panel_fixed.png"), dpi=150, bbox_inches='tight')
 plt.show()
 
 

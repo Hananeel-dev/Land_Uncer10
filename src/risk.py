@@ -18,10 +18,10 @@ SEMANTIC_RISK_SCORES={0:0.85,
 
 def returnR_sem(predictions):
     risk_tensor=torch.tensor([SEMANTIC_RISK_SCORES[i] 
-                              for i in range(len(SEMANTIC_RISK_SCORES))]).to('cuda')
+                              for i in range(len(SEMANTIC_RISK_SCORES))]).to(predictions.device)
     mapped_tensor=torch.take(risk_tensor,predictions.long())
     return mapped_tensor
 
-def compute_r_final(r_sem,r_unc,r_temp,w1=0.5,w2=0.25,w3=0.25):
-    
-    pass
+def compute_r_final(r_sem, r_unc, r_temp, w1=0.5, w2=0.25, w3=0.25):
+    r_final = w1 * r_sem + w2 * r_unc + w3 * r_temp
+    return torch.clamp(r_final, 0, 1)

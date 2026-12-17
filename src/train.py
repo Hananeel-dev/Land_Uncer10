@@ -1,3 +1,5 @@
+import os
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -8,8 +10,8 @@ from dataset import UAVidDataset
 import build_model
 
 NUM_EPOCHS=3
-PATH="/home/hanan/Land_Uncer10/root/checkpoints/latest.pth"
-DROPOUT_PATH="/home/hanan/Land_Uncer10/root/checkpoints/latest_dropout.pth"
+PATH=os.path.join(ROOT_DIR, "checkpoints/latest.pth")
+DROPOUT_PATH=os.path.join(ROOT_DIR, "checkpoints/latest_dropout.pth")
 
 device = torch.device(
     "cuda" if torch.cuda.is_available() else "cpu"
@@ -45,10 +47,10 @@ mask_transform = transforms.Compose([
 ])
 
 
-dataset_train = UAVidDataset(root_dir='/home/hanan/Land_Uncer10/root/data/archive',
+dataset_train = UAVidDataset(root_dir=os.path.join(ROOT_DIR, "data/archive"),
                               split='train', 
                              transform=transform, mask_transform=mask_transform)
-dataset_val = UAVidDataset(root_dir='/home/hanan/Land_Uncer10/root/data/archive',
+dataset_val = UAVidDataset(root_dir=os.path.join(ROOT_DIR, "data/archive"),
                            split="val",transform=transform,
                            mask_transform=mask_transform)
 
@@ -89,7 +91,6 @@ for epoch in range(NUM_EPOCHS):
                                 align_corners=False)
             loss=criterion(logits,masks)
             running_loss+=loss.item()
-            optimizer.step()
         print("Val Loss:",running_loss/len(dataloader_val))
     torch.save(model.state_dict(),DROPOUT_PATH)
 

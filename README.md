@@ -1,8 +1,10 @@
-# Uncertainty-Aware Autonomous UAV Emergency Landing Zone Selection
+# Where Should the Drone Land?
 
-A vision-based pipeline for selecting safe emergency landing zones from UAV aerial imagery, combining semantic segmentation with epistemic uncertainty estimation and temporal label disagreement tracking.
+An AI that picks a safe place for a drone to make an emergency landing, and that knows when it should not trust itself.
 
-![Seven Panel Visualization](outputs/seven_panel.png)
+![The drone choosing a landing spot](outputs/live_demo.gif)
+
+*([MP4 version](outputs/live_demo.mp4))*
 
 ---
 
@@ -16,101 +18,94 @@ So that is what I built here. In addition to asking what the drone sees, I make 
 
 ---
 
-## Pipeline
+## What you are watching
 
-The system processes a rolling window of N=10 consecutive aerial frames through five stages:
+Imagine a drone that has lost power and has to come down **now**. It needs to find a safe spot on the ground on its own.
 
-**Stage 1 -- Frame ingestion.** RGB frames are resized to 512x512, normalized to ImageNet statistics, and buffered for temporal analysis.
+The video shows what the drone's camera sees as it flies and comes down, and what the AI thinks about every part of the ground.
 
-**Stage 2 -- Semantic segmentation.** SegFormer-B2, fine-tuned on the UAVid dataset for 8 urban aerial classes, produces per-pixel class predictions. Each class is mapped to a semantic risk score based on landing physics.
-
-**Stage 3 -- Epistemic uncertainty (R_unc).** MC Dropout is injected into the segmentation decoder head. 20 stochastic forward passes are run per frame. The entropy of the mean probability distribution across passes produces a normalized uncertainty map -- high where the model disagreed across passes, low where it was consistently confident.
-
-**Stage 4 -- Temporal label disagreement (R_temp).** Per-pixel label entropy is computed across the N-frame prediction buffer. Regions where the predicted class fluctuated across frames score high, regardless of what the current-frame prediction is.
-
-**Stage 5 -- Risk fusion and zone selection.** The three channels are fused as a weighted sum into R_final. Connected regions below a risk threshold are identified, filtered by minimum area, and ranked by mean risk. The deepest interior point of the lowest-risk region is selected as the landing target.
+- **The picture is real.** It is a photo taken by a real drone over a real neighbourhood (from a public drone dataset called UAVid).
+- **The flight is pretend.** We fly a "camera window" over that one large photo. Sliding the window means the drone is moving. Making the window smaller means the drone is getting lower, so things look bigger.
+- **Every frame, the AI looks again and decides again.** It is never "locked in". If the spot it picked starts to look bad, it can change its mind or refuse to land.
 
 ---
 
-## Semantic Risk Mapping
+## The three questions the AI asks
 
-| Class | Risk Score | Rationale |
+For every small patch of ground in view, the AI asks three questions. You can see the answer to each one in the three small panels on the right of the video (green = good news, red = bad news).
+
+| Panel | Question | In plain words |
 |---|---|---|
-| Background clutter | 0.85 | Unknown content, treat conservatively |
-| Building | 0.85 | Hard surface, structural obstacles |
-| Road | 0.75 | Flat but shared public surface with traffic |
-| Tree | 0.95 | Rotor damage risk from branches |
-| Low vegetation | 0.20 | Primary safe landing target |
-| Moving car | 0.90 | Dynamic obstacle |
-| Static car | 0.70 | Hard curved surface, poor landing geometry |
-| Human | 1.00 | Categorically unacceptable |
+| **1. What is down there?** | What kind of ground is this? | Grass is a good place to land. Roads, roofs, trees, cars and people are not. |
+| **2. Is the AI unsure?** | How confident is the AI about what it sees? | We ask the AI the same question 20 times, each time with a small part of its "brain" randomly switched off. If its answers stay the same, it is sure. If they keep changing, it is unsure, and unsure means risky. |
+| **3. Did its answer change?** | Has the AI said the same thing over its last 10 looks? | The AI remembers its last 10 looks at the ground. If a patch was called "grass", then "road", then "grass" again, something is off, so that patch is marked as risky. |
+
+These three answers are blended into one **danger score** for every spot, from **0 (safe)** to **1 (dangerous)**. Half of the score comes from question 1, and a quarter each from questions 2 and 3.
 
 ---
 
-## Results
+## How to read the screen
 
-The seven-panel visualization shows left to right: original aerial image with selected landing zone marked, ground truth segmentation, predicted segmentation, semantic risk map (R_sem), epistemic uncertainty map (R_unc), temporal disagreement map (R_temp), and fused risk map (R_final).
+**The big picture (left)** is the camera view with the danger score painted on top:
 
-The selected landing zone is marked with a green circle and crosshair on the original image.
+- **Green** means low danger. **Yellow to red** means high danger. The colour bar at the bottom right shows the scale.
+- **The green circle with a cross** is the landing spot the AI has picked right now.
+- **The small white cross** in the middle is where the drone is currently pointing.
 
-**Reading the visualization:** In dense urban scenes, R_sem is high almost everywhere because the scene is genuinely dangerous. R_unc is highest at class boundaries -- the thin red lines in the uncertainty map -- where the model is unsure which class a pixel belongs to. R_temp shows smoother regional instability where labels have been inconsistent across frames. R_final combines all three. When no region scores below the safety threshold, the system abstains rather than selecting a dangerous zone.
+**The box in the top left** says what the drone is doing:
 
----
-## Visual Proof
+| Message | Meaning |
+|---|---|
+| **LOOKING BEFORE DECIDING** | The drone needs 10 looks before it is allowed to choose. It is still building up its memory, and the counter shows how far along it is. |
+| **SAFE SPOT FOUND - HEADING THERE** | A spot passed the test. The drone steers towards it and comes down a little. |
+| **NO SAFE SPOT - WAITING** | Nothing below looks safe enough. The drone stays where it is instead of guessing. |
+| **LANDED** | The drone reached its lowest height while still sitting over a safe spot. |
 
-The figure below demonstrates exactly why epistemic uncertainty is the critical safety signal.
+The box also shows the frame number, the **height** (100% is where it started), and the **danger score at the chosen spot**.
 
-![Visual Proof](outputs/visual_proof.png)
+**The panels on the right:**
 
-**Top row -- sem+temp failure on Aeroscapes sequence 200004.** The scene is an elevated urban highway. The red box marks the zone sem+temp selected. R_temp is dark green in that region -- the model has been labeling it consistently across 10 frames, so temporal stability pulls R_final below the 0.5 threshold. The histogram shows a tiny spike of pixels just below threshold -- enough to trigger a selection. Ground truth labels in that patch: Obstacle, Vegetation, Road. None are safe to land on. This is a false safe zone.
+- **Map**: the whole photo. The blue box is what the camera sees right now, the yellow line is the path the drone has flown, and the green dot is the chosen spot.
+- **Panels 1, 2 and 3**: the three questions described above.
 
-**Bottom row -- full system on the same scene.** R_unc is uniformly dark red across the entire image. The model was trained on UAVid and has never seen this Aeroscapes domain -- it correctly reflects high uncertainty everywhere. Adding R_unc to the fusion pushes R_final above 0.5 for every pixel. The histogram shows no pixels below threshold. The system abstains. That is the correct decision.
+### How a spot gets picked
 
-The uncertainty signal did not make the system smarter about what it was seeing. It made the system honest about what it did not know.
+1. Only ground with a danger score **below 0.5** is allowed.
+2. The allowed patch must be **big enough** for a drone to land on.
+3. Among the patches that pass, the AI picks the one with the **lowest average danger**.
+4. It aims for the **middle** of that patch, as far from the edges as possible.
+5. Anything outside the camera view counts as unknown, so it is treated as dangerous.
 
-## Ablation Study
-
-Four conditions were evaluated across two independent aerial datasets. A selected zone is classified as a false safe zone if more than 20% of ground truth pixels in a 40x40 patch around the selected point belong to high-risk classes (risk > 0.5).
-
-**UAVid -- 7 independent 10-frame sequences (in-distribution)**
-
-| Condition | False Safe Rate | False Safe Count | Safe Count | Abstain Count | Selection Rate |
-|---|---|---|---|---|---|
-| sem_only | 0.000 | 0 | 0 | 7 | 0.0 |
-| sem_unc | 0.000 | 0 | 0 | 7 | 0.0 |
-| sem_temp | 0.857 | 6 | 1 | 0 | 1.0 |
-| full | 0.000 | 0 | 0 | 7 | 0.0 |
-
-**Aeroscapes -- 11 independent 10-frame sequences (zero-shot, out-of-distribution)**
-
-| Condition | False Safe Rate | False Safe Count | Safe Count | Abstain Count | Selection Rate |
-|---|---|---|---|---|---|
-| sem_only | 0.000 | 0 | 0 | 11 | 0.0 |
-| sem_unc | 0.000 | 0 | 0 | 11 | 0.0 |
-| sem_temp | 0.091 | 1 | 0 | 10 | 0.091 |
-| full | 0.000 | 0 | 0 | 11 | 0.0 |
-
-**Key finding:** The sem_temp degradation pattern is consistent across both datasets. Temporal consistency without uncertainty awareness produces false safe zone selections on both in-distribution and out-of-distribution data. All uncertainty-aware conditions produce zero false safe selections on both datasets, confirming epistemic uncertainty as the critical safety signal. On Aeroscapes, the model correctly identifies out-of-distribution inputs through elevated uncertainty, causing conservative abstention rather than dangerous zone selection.
-
-**Limitation:** UAVid evaluation uses 7 sequences from a single val set. Aeroscapes evaluation is zero-shot with no fine-tuning on that domain. Results demonstrate directional validity rather than statistical significance.
+If no patch passes, the drone does not land. Refusing is a valid answer.
 
 ---
 
-## Dataset
+## What happens in this flight
 
-**UAVid** -- Urban aerial video dataset with 8 semantic classes, captured from UAV platforms. Fine-tuning performed on the train split (5 epochs then 3 additional epochs post MC Dropout injection). Evaluation on the val split (seq16, 70 frames organized as 7 independent 10-frame scenes). Download at https://uavid.nl/
-
-**Aeroscapes** -- Aerial semantic segmentation benchmark with 11 classes, 3269 images from 141 video sequences captured at 5-50m altitude. Evaluated zero-shot with no fine-tuning. Val split used (648 images, 11 sequences with 10+ consecutive frames). Download at https://github.com/ishann/aeroscapes
-
----
-
-## Model
-
-SegFormer-B2 pretrained on ADE20K, fine-tuned on UAVid for 8-class aerial semantic segmentation. MC Dropout injected into the decode head classifier via nn.Sequential wrapper. Fine-tuned for 5 epochs with frozen encoder, then 3 additional epochs post-dropout injection.
+1. **Frames 0 to 8, looking before deciding.** The drone starts high up over houses and gardens and drifts forward while it builds up its memory. Roofs, trees and the street show up as red in panel 1.
+2. **Frame 9, first decision.** The drone now has 10 looks in memory. It finds a garden lawn with a danger score of about 0.15, well below the limit, and starts heading there and coming down.
+3. **Frames 14 and 15, change of mind.** As the drone gets lower and sees more detail, a different lawn scores better, so the target jumps. A frame later the first lawn is the best choice again and the drone goes back to it. It re-checks every single frame.
+4. **Frame 27, landed.** The drone reaches its lowest height right over the lawn, with a danger score of about 0.2.
 
 ---
 
-## Setup
+## It is not perfect yet
+
+Here is the same system flying over a busy city street:
+
+![The drone over a city street](outputs/live_demo_urban.gif)
+
+*([MP4 version](outputs/live_demo_urban.mp4))*
+
+At first the drone heads for a small strip of grass between the buildings. Lower down, that strip no longer passes, and its next choice is **pavement next to a parked van**. A person would never land there.
+
+**Why it happens:** at the moment, a road only counts as "fairly dangerous" (0.75 out of 1). Since that is only half of the danger score, a road the AI is confident about still scores below the 0.5 limit and is allowed. So the "unsure" and "changing" checks work, but they cannot save a spot that the first question did not mark as dangerous enough.
+
+**What comes next:** make roads, cars and buildings count as truly off-limits, and re-test so that in a scene like this the drone answers "**NO SAFE SPOT - WAITING**" instead of landing.
+
+---
+
+## Try it yourself
 
 ```bash
 git clone https://github.com/Hananeel-dev/Land_Uncer10
@@ -118,27 +113,15 @@ cd Land_Uncer10
 pip install -r requirements.txt
 ```
 
-Download UAVid from https://uavid.nl/ and place under `data/archive/` following the original folder structure.
-
-Download Aeroscapes from https://github.com/ishann/aeroscapes and place under `data/aeroscapes/`.
-
-Download model checkpoint from releases and place at `checkpoints/latest.pth`.
+1. Download the UAVid drone photos from https://uavid.nl/ and put them in `data/archive/`.
+2. Put the trained AI file at `checkpoints/latest.pth`.
+3. Make the video:
 
 ```bash
-python src/inference.py            # Run inference and generate seven-panel visualization
-python src/ablation.py             # Run UAVid ablation study
-python src/aeroscapes_ablation.py  # Run Aeroscapes zero-shot ablation
+python src/live_demo.py
 ```
 
----
-
-## Limitations and Future Work
-
-- UAVid evaluation uses 7 sequences from a single val set. Aeroscapes adds 11 zero-shot sequences but statistical significance requires a larger study.
-- The system abstains on dense urban scenes under most conditions. This is the correct safety behavior but limits utility in urban emergency scenarios where safe zones are rare.
-- Closed-loop re-selection during descent is not implemented. The system makes one decision and commits. A drone descending toward a selected zone has no mechanism to update its target if the scene changes during approach.
-- The model was fine-tuned on UAVid only. Fine-tuning on Aeroscapes or a combined dataset would improve segmentation quality and likely change the uncertainty dynamics.
-- AirSim simulation integration for dynamic landing demonstrations is planned.
+The video is saved to `outputs/live_demo.gif` and `outputs/live_demo.mp4`. A frame-by-frame log of every decision is saved to `outputs/live_demo_log.csv`.
 
 ---
 
@@ -147,5 +130,3 @@ python src/aeroscapes_ablation.py  # Run Aeroscapes zero-shot ablation
 Hananeel Ephraim Mandam -- B.E. Mechanical Engineering, BITS Pilani Hyderabad Campus
 
 [LinkedIn](https://www.linkedin.com/in/hananeel-ephraim-205b00319) | [GitHub](https://github.com/Hananeel-dev)
-
-ENDOFFILE

@@ -1,3 +1,5 @@
+import os
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import torch
 import torch.nn as nn
 import torchvision.transforms as transforms
@@ -5,7 +7,7 @@ import build_model
 import risk
 import pandas as pd
 import numpy as np
-from inference import mc_dropout_inference
+from mc_dropout import mc_dropout_inference
 from temporal import compute_r_temp
 from risk import compute_r_final, returnR_sem
 from zone_selection import select_landing_zone
@@ -26,7 +28,7 @@ CONDITIONS = [
 
 CLIP_STARTS = [0, 10, 20, 30, 40, 50, 60]
 N_WINDOWS = 10
-PATH = "/home/hanan/Land_Uncer10/root/checkpoints/latest.pth"
+PATH = os.path.join(ROOT_DIR, "checkpoints/latest.pth")
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -45,8 +47,8 @@ mask_transform = transforms.Compose([
 ])
 
 dataset_val = UAVidDataset(
-    root_dir='/home/hanan/Land_Uncer10/root/data/archive',
-    split="val",
+    root_dir=os.path.join(ROOT_DIR, "data/archive"),
+    split="val_fixed",
     transform=transform,
     mask_transform=mask_transform
 )
@@ -140,5 +142,5 @@ for condition in CONDITIONS:
 df = pd.DataFrame(ablation_results)
 print("\n=== Ablation Results ===")
 print(df.to_string(index=False))
-df.to_csv("/home/hanan/Land_Uncer10/root/outputs/ablation_results.csv", index=False)
-print("\nSaved to outputs/ablation_results.csv")
+df.to_csv(os.path.join(ROOT_DIR, "outputs/ablation_results_fixed.csv"), index=False)
+print("\nSaved to outputs/ablation_results_fixed.csv")

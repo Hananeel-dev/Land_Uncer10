@@ -1,3 +1,5 @@
+import os
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 import torch
 import torch.nn as nn
 import torchvision.transforms as transforms
@@ -5,7 +7,7 @@ import build_model
 import pandas as pd
 import numpy as np
 from collections import defaultdict
-from inference import mc_dropout_inference
+from mc_dropout import mc_dropout_inference
 from temporal import compute_r_temp
 from risk import compute_r_final
 from aeroscapes_dataset import AeroscapesDataset, AEROSCAPES_RISK_SCORES
@@ -25,8 +27,8 @@ CONDITIONS = [
 ]
 
 N_WINDOWS = 10
-PATH = "/home/hanan/Land_Uncer10/root/checkpoints/latest.pth"
-ROOT = "/home/hanan/Land_Uncer10/root/data/aeroscapes/aeroscapes"
+PATH = os.path.join(ROOT_DIR, "checkpoints/latest.pth")
+ROOT = os.path.join(ROOT_DIR, "data/aeroscapes/aeroscapes")
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -146,5 +148,5 @@ for condition in CONDITIONS:
 df = pd.DataFrame(ablation_results)
 print("\n=== Aeroscapes Ablation Results ===")
 print(df.to_string(index=False))
-df.to_csv("/home/hanan/Land_Uncer10/root/outputs/aeroscapes_ablation_results.csv", index=False)
-print("\nSaved to outputs/aeroscapes_ablation_results.csv")
+df.to_csv(os.path.join(ROOT_DIR, "outputs/aeroscapes_ablation_results_fixed.csv"), index=False)
+print("\nSaved to outputs/aeroscapes_ablation_results_fixed.csv")

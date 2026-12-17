@@ -1,0 +1,5 @@
+condition,false_safe_rate,false_safe_count,safe_count,abstain_count,selection_rate,total_clips
+sem_only,0.429,3,3,1,0.857,7
+sem_unc,0.429,3,4,0,1.0,7
+sem_temp,0.714,5,2,0,1.0,7
+full,0.429,3,4,0,1.0,7

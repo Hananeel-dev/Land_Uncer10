@@ -10,3 +10,6 @@ nano.*.save
 src/params.txt
 src/rename_files.py
 src/sandbox.py
+
+# local comparison run of the live demo (not part of the README)
+outputs/live_demo_raw*
